@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧠常識問答挑戰</title>
+  <!-- 引入 SheetJS 用於讀取儲存庫內的 questions.xlsx -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success-bg: #dcfce7;
+      --success-border: #16a34a;
+      --success-text: #15803d;
+      --error-bg: #fee2e2;
+      --error-border: #dc2626;
+      --error-text: #b91c1c;
+      --warn-bg: #fef3c7;
+      --warn-text: #b45309;
+      --info-bg: #f1f5f9;
+      --info-border: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 16px 18px 36px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+    }
+
+    /* 頂部題庫狀態列 */
+    .toolbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .db-info {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .db-info strong {
+      color: var(--text);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn-sm {
+      font-size: 13px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+
+    .btn-sm:hover {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+      color: var(--primary);
+    }
+
+    /* 主卡片 */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    /* 封面頁樣式 */
+    .cover-screen {
+      text-align: center;
+      padding: 24px 16px 20px;
+    }
+
+    .cover-screen.hide { display: none; }
+
+    .cover-icon {
+      font-size: 56px;
+      margin-bottom: 10px;
+      line-height: 1;
+    }
+
+    .cover-title {
+      font-size: 30px;
+      font-weight: 900;
+      margin: 0 0 10px;
+      color: var(--text);
+      letter-spacing: 0.5px;
+    }
+
+    .cover-subtitle {
+      font-size: 16px;
+      color: var(--muted);
+      margin: 0 auto 24px;
+      max-width: 540px;
+      line-height: 1.55;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      max-width: 680px;
+      margin: 0 auto 28px;
+    }
+
+    @media (max-width: 640px) {
+      .rules-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .rule-item {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 12px;
+    }
+
+    .rule-num {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .rule-desc {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .start-btn {
+      padding: 16px 44px;
+      font-size: 19px;
+      font-weight: 800;
+      border: none;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+      transition: all 0.15s;
+    }
+
+    .start-btn:hover:not(:disabled) {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .start-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    /* 狀態列：題號、倒數 */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+    }
+
+    .timer {
+      font-weight: 800;
+      font-size: 16px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--text);
+      min-width: 96px;
+      text-align: center;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .timer.urgent {
+      background: var(--error-bg);
+      color: var(--error-text);
+      animation: pulse 0.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* 進度條 */
+    .progress-wrap {
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--primary);
+      width: 100%;
+      transition: width 0.25s linear;
+    }
+
+    /* 問題框（內部垂直排列：上方題目文字、下方固定 4:3 尺寸圖片框） */
+    .question-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.45;
+      margin-bottom: 16px;
+      min-height: 78px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .question-text {
+      width: 100%;
+    }
+
+    /* 固定顯示尺寸的圖片框（4:3 比例），等比例縮放絕不壓扁或裁切圖片 */
+    .question-image-wrap {
+      display: none;
+      width: 240px;
+      height: 180px;
+      max-width: 100%;
+      align-self: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .question-image-wrap.show {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .question-image {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* 四個選項：預設直向單欄 */
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    /* 橫向螢幕或平板橫向時改為 2x2 */
+    @media (orientation: landscape) and (min-width: 680px), (min-width: 820px) {
+      .options-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+      }
+      body {
+        padding: 14px 24px 32px;
+      }
+      .card {
+        padding: 20px 26px;
+      }
+      .question-box {
+        font-size: 21px;
+        min-height: 72px;
+        padding: 16px 20px;
+      }
+      .question-image-wrap {
+        width: 224px;
+        height: 168px;
+      }
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.4;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 60px;
+      transition: all 0.15s;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: #f8faff;
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    .option-tag {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .option-btn.correct {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success-text);
+    }
+
+    .option-btn.correct .option-tag {
+      background: var(--success-border);
+      color: #fff;
+    }
+
+    .option-btn.wrong {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .option-btn.wrong .option-tag {
+      background: var(--error-border);
+      color: #fff;
+    }
+
+    /* 即時對錯提示框 */
+    .feedback-box {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .feedback-box.show { display: flex; }
+    .feedback-box.correct { background: var(--success-bg); color: var(--success-text); border: 1px solid #86efac; }
+    .feedback-box.wrong { background: var(--error-bg); color: var(--error-text); border: 1px solid #fca5a5; }
+
+    /* 答案原因解析框 */
+    .explanation-box {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--info-bg);
+      border: 1px solid var(--info-border);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.55;
+      display: none;
+    }
+
+    .explanation-box.show { display: block; }
+
+    .explanation-label {
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    /* 底部操作區 */
+    .footer-actions {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .skip-btn {
+      padding: 11px 18px;
+      border-radius: 10px;
+      border: 1px solid #fcd34d;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .skip-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .next-btn {
+      padding: 12px 22px;
+      border-radius: 10px;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      display: none;
+      transition: background 0.15s;
+    }
+
+    .next-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    .next-btn.show { display: inline-block; }
+
+    /* 畫面切換控制 */
+    .quiz-screen { display: none; }
+    .quiz-screen.show { display: block; }
+    .result-screen { display: none; }
+    .result-screen.show { display: block; }
+
+    .score-header {
+      text-align: center;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .score-big {
+      font-size: 38px;
+      font-weight: 900;
+      color: var(--primary);
+      margin: 6px 0;
+    }
+
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .summary-chip {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+    }
+
+    .review-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 400px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .review-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .review-item-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .review-item-meta {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .review-item-exp {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #e2e8f0;
+      color: #334155;
+      font-size: 13px;
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .restart-btn {
+      flex: 2;
+      min-width: 220px;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .restart-btn:hover { background: var(--primary-hover); }
+
+    .home-btn {
+      flex: 1;
+      min-width: 140px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .home-btn:hover {
+      background: #eef2ff;
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 頂部題庫狀態列 -->
+    <div class="toolbar">
+      <div class="db-info">
+        題庫來源：<strong id="dbName">正在讀取 questions.xlsx...</strong> (共 <strong id="dbCount">0</strong> 題)
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn-sm" onclick="loadExcelFromRepo()">🔄 重新載入題庫</button>
+        <button class="btn-sm" onclick="useFallbackQuestions()">🧪 使用測試題庫</button>
+      </div>
+    </div>
+
+    <!-- 主卡片 -->
+    <div class="card">
+      <!-- 1. 首頁封面頁 -->
+      <div id="coverScreen" class="cover-screen">
+        <div class="cover-icon">🧠</div>
+        <h1 class="cover-title">常識問答挑戰</h1>
+        <p class="cover-subtitle">隨機抽取 15 道題目，點擊下方按鈕立即開始計時！</p>
+
+        <div class="rules-grid">
+          <div class="rule-item">
+            <div class="rule-num">15 題</div>
+            <div class="rule-desc">隨機抽選不重複</div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-num">15 秒 / 題</div>
+            <div class="rule-desc">限時作答並附解析</div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-num">3 次換題機會</div>
+            <div class="rule-desc">可從題庫另抽新題替換目前題目</div>
+          </div>
+        </div>
+
+        <button class="start-btn" id="startBtn" onclick="startNewChallenge()" disabled>⏳ 題庫載入中...</button>
+      </div>
+
+      <!-- 2. 作答畫面 -->
+      <div id="quizScreen" class="quiz-screen">
+        <div class="status-bar">
+          <span class="badge" id="questionCounter">第 1 / 15 題</span>
+          <span class="timer" id="timerDisplay">⏱ 15 秒</span>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <!-- 問題框：題目文字在上方，固定 4:3 大小圖片框在題目之下 -->
+        <div class="question-box">
+          <div class="question-text" id="questionText">題目載入中...</div>
+          <div class="question-image-wrap" id="questionImageWrap">
+            <img id="questionImage" class="question-image" alt="題目附圖" />
+          </div>
+        </div>
+
+        <!-- 橫向 2x2、直向 1x4 -->
+        <div class="options-grid" id="optionsContainer"></div>
+
+        <!-- 即時對錯與正確答案 -->
+        <div class="feedback-box" id="feedbackBox">
+          <span id="feedbackText"></span>
+        </div>
+
+        <!-- 解釋為什麼是該答案的框框 -->
+        <div class="explanation-box" id="explanationBox">
+          <span class="explanation-label">💡 答案解析</span>
+          <span id="explanationText"></span>
+        </div>
+
+        <div class="footer-actions">
+          <button class="skip-btn" id="skipBtn" onclick="swapQuestion()">🔄 換一題 (剩餘 3 次)</button>
+          <button class="next-btn" id="nextBtn" onclick="goNextQuestion()">下一題 ➔</button>
+        </div>
+      </div>
+
+      <!-- 3. 最終結算畫面 -->
+      <div id="resultScreen" class="result-screen">
+        <div class="score-header">
+          <div style="color: var(--muted); font-weight: 700;">本次挑戰結算</div>
+          <div class="score-big" id="finalScoreText">0 / 15 題</div>
+          <div id="finalDetailStat" style="font-size: 14px; color: var(--muted);"></div>
+        </div>
+
+        <!-- 逐題對錯清單：1. ✅、2. ❌ -->
+        <div class="summary-strip" id="summaryStrip"></div>
+
+        <!-- 詳細題目、正確答案與解析對照 -->
+        <div class="review-list" id="reviewList"></div>
+
+        <div class="result-actions">
+          <button class="home-btn" onclick="backToCover()">🏠 返回首頁</button>
+          <button class="restart-btn" onclick="startNewChallenge()">🎲 再挑戰一次 (重新隨機抽 15 題)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FALLBACK_QUESTIONS = [
+      {
+        question: "太陽系中哪一顆行星距離太陽最近？",
+        optionA: "金星", optionB: "水星", optionC: "火星", optionD: "土星",
+        answer: "B",
+        explanation: "水星是太陽系最內側的行星，平均距離太陽約 5,790 萬公里。",
+        image: ""
+      },
+      {
+        question: "人體最大的器官是什麼？",
+        optionA: "肝臟", optionB: "大腦", optionC: "皮膚", optionD: "肺部",
+        answer: "C",
+        explanation: "皮膚包覆整個身體表面，面積與重量在人體器官中皆居首。",
+        image: ""
+      },
+      {
+        question: "聲音在下列哪一種介質中傳播速度最快？",
+        optionA: "空氣", optionB: "純水", optionC: "鋼鐵", optionD: "真空",
+        answer: "C",
+        explanation: "聲波靠介質粒子震動傳遞，固體（如鋼鐵）分子排列最緊密，傳聲最快。",
+        image: ""
+      },
+      {
+        question: "世界上面積最大的海洋是哪一個？",
+        optionA: "大西洋", optionB: "印度洋", optionC: "北冰洋", optionD: "太平洋",
+        answer: "D",
+        explanation: "太平洋面積約 1.65 億平方公里，佔地球海洋總面積約一半。",
+        image: ""
+      },
+      {
+        question: "化學元素符號「Fe」代表哪一種金屬？",
+        optionA: "鐵", optionB: "銅", optionC: "銀", optionD: "鉛",
+        answer: "A",
+        explanation: "「Fe」取自拉丁文 Ferrum，即化學元素鐵。",
+        image: ""
+      },
+      {
+        question: "光年是什麼物理量的單位？",
+        optionA: "時間", optionB: "距離", optionC: "亮度", optionD: "速度",
+        answer: "B",
+        explanation: "光年是光在真空中走一年的距離，約 9.46 兆公里，屬於長度／距離單位。",
+        image: ""
+      },
+      {
+        question: "地球大氣層中含量最多的氣體是什麼？",
+        optionA: "氧氣", optionB: "二氧化碳", optionC: "氮氣", optionD: "氬氣",
+        answer: "C",
+        explanation: "乾燥空氣中氮氣約佔 78%，氧氣約佔 21%。",
+        image: ""
+      },
+      {
+        question: "《蒙娜麗莎》是哪一位文藝復興藝術家的代表作？",
+        optionA: "米開朗基羅", optionB: "拉斐爾", optionC: "達文西", optionD: "梵谷",
+        answer: "C",
+        explanation: "《蒙娜麗莎》由義大利文藝復興時期大師李奧納多·達文西所繪。",
+        image: ""
+      },
+      {
+        question: "一標準大氣壓下，純水的沸點是攝氏幾度？",
+        optionA: "90 度", optionB: "95 度", optionC: "100 度", optionD: "105 度",
+        answer: "C",
+        explanation: "在 1 標準大氣壓（1 atm）下，純水沸點定義為 100°C。",
+        image: ""
+      },
+      {
+        question: "全球面積最大的熱帶雨林位於哪一個流域？",
+        optionA: "剛果河流域", optionB: "亞馬遜河流域", optionC: "湄公河流域", optionD: "密西西比河流域",
+        answer: "B",
+        explanation: "亞馬遜雨林橫跨南美多個國家，是全球面積最大且物種最豐富的熱帶雨林。",
+        image: ""
+      },
+      {
+        question: "正常成年人總共有多少塊骨頭？",
+        optionA: "186 塊", optionB: "206 塊", optionC: "226 塊", optionD: "246 塊",
+        answer: "B",
+        explanation: "一般成年人體骨骼標準數量為 206 塊（嬰兒出生時骨頭較多，隨成長部分融合）。",
+        image: ""
+      },
+      {
+        question: "植物進行光合作用時，主要吸收哪一種氣體？",
+        optionA: "氧氣", optionB: "氮氣", optionC: "二氧化碳", optionD: "氫氣",
+        answer: "C",
+        explanation: "植物利用葉綠素吸收光能與二氧化碳，製造養分並釋放氧氣。",
+        image: ""
+      },
+      {
+        question: "下列哪一個國家不屬於北歐五國？",
+        optionA: "挪威", optionB: "芬蘭", optionC: "波蘭", optionD: "冰島",
+        answer: "C",
+        explanation: "北歐五國包含丹麥、瑞典、挪威、芬蘭與冰島；波蘭位於中歐。",
+        image: ""
+      },
+      {
+        question: "標準國際象棋（西洋棋）棋盤共有多少個方格？",
+        optionA: "36 格", optionB: "49 格", optionC: "64 格", optionD: "81 格",
+        answer: "C",
+        explanation: "國際象棋棋盤為 8×8 共 64 個黑白相間方格。",
+        image: ""
+      },
+      {
+        question: "人類第一個登上月球的太空人是誰？",
+        optionA: "尤里·加加林", optionB: "尼爾·阿姆斯壯", optionC: "巴茲·奧爾德林", optionD: "約翰·格倫",
+        answer: "B",
+        explanation: "1969 年阿波羅 11 號任務中，尼爾·阿姆斯壯成為首位踏上月球表面的人類。",
+        image: ""
+      },
+      {
+        question: "虹吸現象主要利用哪一種物理原理？",
+        optionA: "磁力與浮力", optionB: "大氣壓力與液體重力", optionC: "靜電感應", optionD: "熱脹冷縮",
+        answer: "B",
+        explanation: "虹吸管靠兩端液面高度差產生的重力與大氣壓力推動液體流動。",
+        image: ""
+      },
+      {
+        question: "維生素 C 缺乏最容易導致哪一種疾病？",
+        optionA: "夜盲症", optionB: "壞血病", optionC: "佝僂病", optionD: "腳氣病",
+        answer: "B",
+        explanation: "長期缺乏維生素 C 會影響膠原蛋白合成，引發牙齦出血等壞血病症狀。",
+        image: ""
+      },
+      {
+        question: "世界海拔最高的山峰是哪一座？",
+        optionA: "喬戈里峰", optionB: "富士山", optionC: "珠穆朗瑪峰", optionD: "乞力馬扎羅山",
+        answer: "C",
+        explanation: "珠穆朗瑪峰（聖母峰）海拔約 8,848.86 公尺，為世界最高峰。",
+        image: ""
+      }
+    ];
+
+    const EXCEL_FILE_PATH = "./questions.xlsx";
+    const QUESTIONS_PER_ROUND = 15;
+    const SECONDS_PER_QUESTION = 15;
+    const MAX_SKIPS = 3;
+
+    let questionBank = [];
+    let sessionQuestions = [];
+    let reserveQuestions = []; // 本局尚未抽出的備用題池，供換題使用
+    let currentIndex = 0;
+    let skipsLeft = MAX_SKIPS;
+    let timeLeft = SECONDS_PER_QUESTION;
+    let timerInterval = null;
+    let isAnswered = false;
+    let records = [];
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function parseRowsToQuestions(rows) {
+      const parsed = [];
+      rows.forEach((row) => {
+        const question = String(row.question || row["題目"] || "").trim();
+        const optionA = String(row.optionA || row.A || row["選項A"] || "").trim();
+        const optionB = String(row.optionB || row.B || row["選項B"] || "").trim();
+        const optionC = String(row.optionC || row.C || row["選項C"] || "").trim();
+        const optionD = String(row.optionD || row.D || row["選項D"] || "").trim();
+        const answer = String(row.answer || row["答案"] || row["正確答案"] || "").trim().toUpperCase();
+        const explanation = String(row.explanation || row["解析"] || row["說明"] || row["原因"] || "").trim();
+        const image = String(row.image || row["圖片"] || row["圖片路徑"] || "").trim();
+
+        if (question && optionA && optionB && optionC && optionD && ["A", "B", "C", "D"].includes(answer)) {
+          parsed.push({ question, optionA, optionB, optionC, optionD, answer, explanation, image });
+        }
+      });
+      return parsed;
+    }
+
+    function buildShuffledQuestion(rawQ) {
+      const entries = [
+        { key: "A", text: rawQ.optionA },
+        { key: "B", text: rawQ.optionB },
+        { key: "C", text: rawQ.optionC },
+        { key: "D", text: rawQ.optionD }
+      ];
+      const correctEntry = entries.find((item) => item.key === rawQ.answer);
+      const shuffledTexts = shuffleArray(entries.map((item) => item.text));
+      const optionLabels = ["A", "B", "C", "D"];
+
+      const optionsMap = {};
+      let newCorrectKey = rawQ.answer;
+
+      optionLabels.forEach((label, idx) => {
+        const text = shuffledTexts[idx];
+        optionsMap[label] = text;
+        if (correctEntry && text === correctEntry.text) {
+          newCorrectKey = label;
+        }
+      });
+
+      return {
+        question: rawQ.question,
+        optionA: optionsMap.A,
+        optionB: optionsMap.B,
+        optionC: optionsMap.C,
+        optionD: optionsMap.D,
+        answer: newCorrectKey,
+        explanation: rawQ.explanation || "此題未提供額外解析說明。",
+        image: rawQ.image || ""
+      };
+    }
+
+    // 切換為內建測試題庫 (FALLBACK_QUESTIONS)
+    function useFallbackQuestions() {
+      clearTimer();
+      questionBank = [...FALLBACK_QUESTIONS];
+      updateDBHeader("內建測試題庫 (FALLBACK)", questionBank.length);
+
+      const startBtn = document.getElementById("startBtn");
+      startBtn.disabled = false;
+      startBtn.textContent = "🚀 開始挑戰";
+      backToCover();
+    }
+
+    async function loadExcelFromRepo() {
+      clearTimer();
+      const startBtn = document.getElementById("startBtn");
+      startBtn.disabled = true;
+      startBtn.textContent = "⏳ 題庫載入中...";
+      document.getElementById("dbName").textContent = "正在讀取 questions.xlsx...";
+
+      try {
+        const url = `${EXCEL_FILE_PATH}?v=${Date.now()}`;
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        const data = new Uint8Array(arrayBuffer);
+        const workbook = XLSX.read(data, { type: "array" });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+        const parsed = parseRowsToQuestions(rows);
+
+        if (parsed.length === 0) {
+          throw new Error("questions.xlsx 內無有效題目");
+        }
+
+        questionBank = parsed;
+        updateDBHeader("questions.xlsx", questionBank.length);
+      } catch (err) {
+        console.warn("讀取 questions.xlsx 失敗，改用內建備用題庫：", err);
+        questionBank = [...FALLBACK_QUESTIONS];
+        updateDBHeader("內建備用題庫（未偵測到有效 questions.xlsx）", questionBank.length);
+      }
+
+      startBtn.disabled = false;
+      startBtn.textContent = "🚀 開始挑戰";
+      backToCover();
+    }
+
+    function updateDBHeader(name, count) {
+      document.getElementById("dbName").textContent = name;
+      document.getElementById("dbCount").textContent = count;
+    }
+
+    function backToCover() {
+      clearTimer();
+      document.getElementById("coverScreen").classList.remove("hide");
+      document.getElementById("quizScreen").classList.remove("show");
+      document.getElementById("resultScreen").classList.remove("show");
+    }
+
+    function startNewChallenge() {
+      clearTimer();
+      const shuffledAll = shuffleArray(questionBank);
+      const takeCount = Math.min(QUESTIONS_PER_ROUND, shuffledAll.length);
+      sessionQuestions = shuffledAll.slice(0, takeCount).map(buildShuffledQuestion);
+      reserveQuestions = shuffledAll.slice(takeCount); // 剩餘題目作為換題備用池
+      currentIndex = 0;
+      skipsLeft = MAX_SKIPS;
+      records = [];
+
+      document.getElementById("coverScreen").classList.add("hide");
+      document.getElementById("resultScreen").classList.remove("show");
+      document.getElementById("quizScreen").classList.add("show");
+      renderQuestion();
+    }
+
+    function clearTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function updateSwapButtonState() {
+      const skipBtn = document.getElementById("skipBtn");
+      if (skipsLeft <= 0) {
+        skipBtn.disabled = true;
+        skipBtn.textContent = "🔄 換一題 (剩餘 0 次)";
+      } else if (reserveQuestions.length === 0) {
+        skipBtn.disabled = true;
+        skipBtn.textContent = "🔄 換一題 (題庫已無備用題)";
+      } else {
+        skipBtn.disabled = false;
+        skipBtn.textContent = `🔄 換一題 (剩餘 ${skipsLeft} 次)`;
+      }
+    }
+
+    function renderQuestion() {
+      clearTimer();
+      isAnswered = false;
+      timeLeft = SECONDS_PER_QUESTION;
+
+      const total = sessionQuestions.length;
+      const q = sessionQuestions[currentIndex];
+
+      document.getElementById("questionCounter").textContent = `第 ${currentIndex + 1} / ${total} 題`;
+      document.getElementById("questionText").textContent = q.question;
+
+      // 處理題目框內下方的固定 4:3 尺寸圖片框（若無圖片或圖片載入失敗則自動隱藏）
+      const imgWrapEl = document.getElementById("questionImageWrap");
+      const imgEl = document.getElementById("questionImage");
+      if (q.image) {
+        imgEl.onerror = () => {
+          imgWrapEl.classList.remove("show");
+          imgEl.removeAttribute("src");
+        };
+        imgEl.src = q.image;
+        imgWrapEl.classList.add("show");
+      } else {
+        imgWrapEl.classList.remove("show");
+        imgEl.removeAttribute("src");
+      }
+
+      const feedbackBox = document.getElementById("feedbackBox");
+      feedbackBox.className = "feedback-box";
+      document.getElementById("feedbackText").textContent = "";
+
+      const explanationBox = document.getElementById("explanationBox");
+      explanationBox.className = "explanation-box";
+      document.getElementById("explanationText").textContent = "";
+
+      const nextBtn = document.getElementById("nextBtn");
+      nextBtn.classList.remove("show");
+      nextBtn.textContent = currentIndex === total - 1 ? "查看結算 ➔" : "下一題 ➔";
+
+      updateSwapButtonState();
+
+      const optionsContainer = document.getElementById("optionsContainer");
+      optionsContainer.innerHTML = "";
+      ["A", "B", "C", "D"].forEach((key) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.dataset.key = key;
+        btn.innerHTML = `<span class="option-tag">${key}</span><span>${escapeHtml(q["option" + key])}</span>`;
+        btn.onclick = () => handleAnswer(key);
+        optionsContainer.appendChild(btn);
+      });
+
+      updateTimerUI();
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerUI();
+        if (timeLeft <= 0) {
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const timerEl = document.getElementById("timerDisplay");
+      const progressBar = document.getElementById("progressBar");
+      timerEl.textContent = `⏱ ${Math.max(0, timeLeft)} 秒`;
+      if (timeLeft <= 5) {
+        timerEl.classList.add("urgent");
+      } else {
+        timerEl.classList.remove("urgent");
+      }
+      const pct = Math.max(0, (timeLeft / SECONDS_PER_QUESTION) * 100);
+      progressBar.style.width = pct + "%";
+    }
+
+    function getOptionFullText(q, key) {
+      if (!key || !["A", "B", "C", "D"].includes(key)) return "未作答";
+      return `(${key}) ${q["option" + key]}`;
+    }
+
+    function showExplanationBox(q) {
+      const explanationBox = document.getElementById("explanationBox");
+      document.getElementById("explanationText").textContent = q.explanation;
+      explanationBox.classList.add("show");
+    }
+
+    function lockOptionsAndReveal(selectedKey, correctKey, q) {
+      const buttons = document.querySelectorAll(".option-btn");
+      buttons.forEach((btn) => {
+        btn.disabled = true;
+        const k = btn.dataset.key;
+        if (k === correctKey) {
+          btn.classList.add("correct");
+        } else if (selectedKey && k === selectedKey) {
+          btn.classList.add("wrong");
+        }
+      });
+      document.getElementById("skipBtn").disabled = true;
+      showExplanationBox(q);
+      document.getElementById("nextBtn").classList.add("show");
+    }
+
+    function handleAnswer(selectedKey) {
+      if (isAnswered) return;
+      isAnswered = true;
+      clearTimer();
+
+      const q = sessionQuestions[currentIndex];
+      const correctKey = q.answer;
+      const isCorrect = selectedKey === correctKey;
+
+      lockOptionsAndReveal(selectedKey, correctKey, q);
+
+      const feedbackBox = document.getElementById("feedbackBox");
+      const feedbackText = document.getElementById("feedbackText");
+      const correctFull = getOptionFullText(q, correctKey);
+
+      if (isCorrect) {
+        feedbackBox.className = "feedback-box show correct";
+        feedbackText.textContent = `✅ 答對了！正確答案：${correctFull}`;
+        records.push({
+          status: "correct",
+          question: q.question,
+          userAnswerText: getOptionFullText(q, selectedKey),
+          correctAnswerText: correctFull,
+          explanation: q.explanation
+        });
+      } else {
+        feedbackBox.className = "feedback-box show wrong";
+        feedbackText.textContent = `❌ 答錯了！正確答案是：${correctFull}`;
+        records.push({
+          status: "wrong",
+          question: q.question,
+          userAnswerText: getOptionFullText(q, selectedKey),
+          correctAnswerText: correctFull,
+          explanation: q.explanation
+        });
+      }
+    }
+
+    function handleTimeout() {
+      if (isAnswered) return;
+      isAnswered = true;
+      clearTimer();
+
+      const q = sessionQuestions[currentIndex];
+      const correctKey = q.answer;
+      const correctFull = getOptionFullText(q, correctKey);
+
+      lockOptionsAndReveal(null, correctKey, q);
+
+      const feedbackBox = document.getElementById("feedbackBox");
+      const feedbackText = document.getElementById("feedbackText");
+      feedbackBox.className = "feedback-box show wrong";
+      feedbackText.textContent = `⏰ 時間到！正確答案是：${correctFull}`;
+
+      records.push({
+        status: "wrong",
+        question: q.question,
+        userAnswerText: "超時未作答",
+        correctAnswerText: correctFull,
+        explanation: q.explanation
+      });
+    }
+
+    // 跳題：消耗 1 次換題機會，從備用題池抽取一題新題目替換目前這一題，並重新開始該題 15 秒倒數
+    function swapQuestion() {
+      if (isAnswered || skipsLeft <= 0 || reserveQuestions.length === 0) return;
+      clearTimer();
+
+      skipsLeft--;
+      const nextRawQuestion = reserveQuestions.shift();
+      sessionQuestions[currentIndex] = buildShuffledQuestion(nextRawQuestion);
+
+      renderQuestion();
+    }
+
+    function goNextQuestion() {
+      clearTimer();
+      currentIndex++;
+      if (currentIndex < sessionQuestions.length) {
+        renderQuestion();
+      } else {
+        showResults();
+      }
+    }
+
+    function showResults() {
+      document.getElementById("quizScreen").classList.remove("show");
+      document.getElementById("resultScreen").classList.add("show");
+
+      const total = records.length;
+      const correctCount = records.filter((r) => r.status === "correct").length;
+      const wrongCount = records.filter((r) => r.status === "wrong").length;
+      const usedSwaps = MAX_SKIPS - skipsLeft;
+
+      document.getElementById("finalScoreText").textContent = `${correctCount} / ${total} 題`;
+      document.getElementById("finalDetailStat").textContent = `答對 ${correctCount} 題 ｜ 答錯 ${wrongCount} 題 ｜ 本局已使用換題 ${usedSwaps} 次`;
+
+      const summaryStrip = document.getElementById("summaryStrip");
+      summaryStrip.innerHTML = "";
+      records.forEach((rec, idx) => {
+        const icon = rec.status === "correct" ? "✅" : "❌";
+        const chip = document.createElement("span");
+        chip.className = "summary-chip";
+        chip.textContent = `${idx + 1}. ${icon}`;
+        summaryStrip.appendChild(chip);
+      });
+
+      const reviewList = document.getElementById("reviewList");
+      reviewList.innerHTML = "";
+      records.forEach((rec, idx) => {
+        const icon = rec.status === "correct" ? "✅" : "❌";
+        const item = document.createElement("div");
+        item.className = "review-item";
+        item.innerHTML = `
+          <div class="review-item-title">${idx + 1}. ${icon} ${escapeHtml(rec.question)}</div>
+          <div class="review-item-meta">你的選擇：${escapeHtml(rec.userAnswerText)} ｜ 正確答案：<strong>${escapeHtml(rec.correctAnswerText)}</strong></div>
+          <div class="review-item-exp">💡 解析：${escapeHtml(rec.explanation)}</div>
+        `;
+        reviewList.appendChild(item);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    loadExcelFromRepo();
+  </script>
+</body>
+</html>
